@@ -26,6 +26,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/color-picker.css">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top shadow-sm">
@@ -43,6 +44,7 @@
                     <li class="nav-item"><a class="nav-link" href="#story">Story</a></li>
                     <li class="nav-item"><a class="nav-link" href="#collection">Collection</a></li>
                     <li class="nav-item"><a class="nav-link" href="#events">Events</a></li>
+                    <li class="nav-item"><a class="nav-link" href="color-wheel/">Color Wheel</a></li>
                     <li class="nav-item"><a class="nav-link" href="#contact">Custom Orders</a></li>
                 </ul>
             </div>
@@ -206,7 +208,7 @@
                     <div class="col-lg-7">
                         <p class="section-kicker">Custom Orders</p>
                         <h2 class="mb-4" style="color: #687262;">Start a Custom Order</h2>
-                        <form id="contactForm" class="needs-validation">
+                        <form id="contactForm" class="needs-validation" method="post">
                             <div class="row">
                                 <div class="col-md-6 mb-3">
                                     <label for="name" class="form-label">Name *</label>
@@ -239,24 +241,15 @@
                                     <div class="invalid-feedback">Please enter a quantity.</div>
                                 </div>
 
-                                <div class="col-md-6 mb-3">
-                                    <label for="color1" class="form-label">Color 1 *</label>
-                                    <input type="text" class="form-control" id="color1" name="color1" required>
-                                    <div class="invalid-feedback">Please enter at least one color.</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="color2" class="form-label">Color 2</label>
-                                    <input type="text" class="form-control" id="color2" name="color2">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="color3" class="form-label">Color 3</label>
-                                    <input type="text" class="form-control" id="color3" name="color3">
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <label for="color4" class="form-label">Color 4</label>
-                                    <input type="text" class="form-control" id="color4" name="color4">
-                                </div>
+                            </div>
 
+                            <fieldset id="order-colors" class="color-order">
+                                <legend>Order colors</legend>
+                                <div class="palette-picker" data-color-picker></div>
+                                <noscript>Enable JavaScript to choose your colors, or <a href="mailto:pinewoodblooms@gmail.com">email us to order</a>.</noscript>
+                            </fieldset>
+
+                            <div class="row">
                                 <div class="col-md-6 mb-3">
                                     <label for="fragrance" class="form-label">Fragrance *</label>
                                     <select class="form-select" id="fragrance" name="fragrance" required>
@@ -276,7 +269,7 @@
                                     <select class="form-select" id="fulfillment" name="fulfillment" required>
                                         <option value="">Select an option...</option>
                                         <option>In-person pickup</option>
-                                    <option>Local delivery request - Earlville, Hamilton, Morrisville, or Sherburne</option>
+                                        <option>Local delivery request - Earlville, Hamilton, Morrisville, or Sherburne</option>
                                     </select>
                                     <div class="invalid-feedback">Please select pickup or local delivery.</div>
                                 </div>
@@ -299,7 +292,7 @@
                                 <textarea class="form-control" id="specialNotes" name="specialNotes" rows="4" placeholder="Occasion, style notes, delivery address for Earlville, Hamilton, Morrisville, or Sherburne, pickup timing, venue or event needs, larger order details, or anything we should know."></textarea>
                             </div>
 
-                            <button type="submit" class="btn btn-lg" style="background-color: #5E6653; color: white;">Submit Custom Order Request</button>
+                            <button type="submit" class="btn btn-lg" style="background-color: #5E6653; color: white;" disabled>Submit Custom Order Request</button>
                             <div id="formMessage" class="mt-3"></div>
                         </form>
                     </div>
@@ -627,7 +620,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="js/events.js"></script>
-    <script src="js/contact.js"></script>
+    <script type="module" src="js/contact.js"></script>
     <script>
         document.querySelectorAll('.navbar a[href^="#"]').forEach(link => {
             link.addEventListener('click', () => {

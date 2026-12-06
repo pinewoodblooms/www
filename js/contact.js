@@ -1,8 +1,18 @@
-// Pinewood Blooms - Custom Order Form Handler
+import { formatOrderColors, studioLinkFor } from './color-palette.js';
+import { mountColorPicker } from './color-picker.js';
 
 document.addEventListener('DOMContentLoaded', async function() {
     const contactForm = document.getElementById('contactForm');
     if (!contactForm) return;
+
+    const palette = mountColorPicker(contactForm.querySelector('[data-color-picker]'), {
+        id: 'order',
+        palette: new URLSearchParams(location.search).getAll('color'),
+    });
+    const submitButton = contactForm.querySelector('button[type="submit"]');
+    const previewStudio = contactForm.dataset.previewStudio;
+    const studioPage = previewStudio ? new URL(previewStudio, location.href) : undefined;
+    if (previewStudio) submitButton.textContent = 'Preview Order Request';
 
     const sizeSelect = document.getElementById('size');
     const quantityInput = document.getElementById('quantity');
@@ -113,6 +123,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     contactForm.addEventListener('submit', async function(e) {
         e.preventDefault();
+        if (submitButton.disabled) return;
         validatePreferredDate();
 
         if (!contactForm.checkValidity()) {
@@ -138,16 +149,18 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (timingAdjustment.summaryText) {
             messageBody += `Quantity Timing Note: ${timingAdjustment.summaryText}\n`;
         }
-        messageBody += `Color 1: ${formData.get('color1')}\n`;
-        messageBody += `Color 2: ${formData.get('color2') || 'N/A'}\n`;
-        messageBody += `Color 3: ${formData.get('color3') || 'N/A'}\n`;
-        messageBody += `Color 4: ${formData.get('color4') || 'N/A'}\n`;
+        const colors = palette.getColors();
+        messageBody += formatOrderColors(colors, studioPage);
         messageBody += `Fragrance: ${formData.get('fragrance')}\n`;
         messageBody += `Pickup/Delivery: ${formData.get('fulfillment')}\n`;
         messageBody += `Preferred Date: ${formatDisplayDate(parseDateValue(formData.get('preferredDate')))}\n\n`;
         messageBody += `Special Notes:\n${formData.get('specialNotes') || 'N/A'}\n`;
 
         const formMessage = document.getElementById('formMessage');
+        if (previewStudio) {
+            showOrderPreview(formMessage, messageBody, colors, studioPage);
+            return;
+        }
         const accessKey = 'c188c090-7385-41f7-84b5-3fd56025de30';
         const subject = 'Pinewood Blooms Custom Order Request';
 
@@ -166,6 +179,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         web3FormData.append('message', messageBody);
         web3FormData.append('from_name', 'Pinewood Blooms Website');
 
+        submitButton.disabled = true;
         try {
             const response = await fetch('https://api.web3forms.com/submit', {
                 method: 'POST',
@@ -176,6 +190,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             if (result.success) {
                 formMessage.innerHTML = '<div class="alert alert-success" role="alert">Thank you. Your custom order request has been sent, and we will follow up to confirm details.</div>';
                 contactForm.reset();
+                palette.reset();
                 contactForm.classList.remove('was-validated');
                 updateOrderDetails();
             } else {
@@ -184,9 +199,34 @@ document.addEventListener('DOMContentLoaded', async function() {
         } catch (error) {
             console.error('Form submission error:', error);
             formMessage.innerHTML = '<div class="alert alert-danger" role="alert">There was an error sending your request. Please try again.</div>';
+        } finally {
+            submitButton.disabled = false;
         }
     });
+    submitButton.disabled = false;
 });
+
+function showOrderPreview(container, message, colors, studioPage) {
+    const heading = document.createElement('p');
+    heading.setAttribute('role', 'status');
+    heading.textContent = 'Preview only. No order was sent.';
+    const links = document.createElement('ul');
+    links.className = 'order-preview-links';
+    for (const hex of colors) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = studioLinkFor(hex, studioPage).href;
+        link.textContent = `Mix ${hex} in Wax Color Studio`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        item.append(link);
+        links.append(item);
+    }
+    const body = document.createElement('pre');
+    body.className = 'order-preview-message';
+    body.textContent = message;
+    container.replaceChildren(heading, links, body);
+}
 
 async function loadBlockedDates() {
     try {
