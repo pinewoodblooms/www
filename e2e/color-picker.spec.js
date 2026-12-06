@@ -22,84 +22,13 @@ async function fillOrder(page) {
     await page.locator('#preferredDate').fill('2026-12-18');
 }
 
-test('the standalone wheel shows named bouquet accents and keeps the artist wheel available', async ({ page }, testInfo) => {
+test('the former standalone wheel redirects to Wax Color Studio', async ({ page }) => {
+    await page.route('https://packerglenn.github.io/candle-color-mixer/', route =>
+        route.fulfill({ contentType: 'text/html', body: '<title>Wax Color Studio</title>' })
+    );
     await page.goto('/color-wheel/');
-    await expect(page.getByRole('heading', { name: 'Color Wheel' })).toBeVisible();
-
-    const wheel = page.locator('[data-wheel]');
-    const main = page.getByRole('combobox', { name: 'Main flower color' });
-    const picker = page.getByLabel('Pick a custom main color');
-    await expect(page.getByRole('button', { name: 'Add Blush Pink' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Direct complement' })).toBeHidden();
-    await page.getByLabel('Palette suggestions').selectOption('artist');
-    const complement = wheel.locator('.palette-marker-complement');
-    await expect(wheel.locator('.palette-marker-main')).toHaveCSS('background-color', 'rgb(183, 110, 121)');
-    await expect(complement).toHaveCSS('background-color', 'rgb(110, 183, 110)');
-    await expect(wheel.locator('.palette-marker-split').first()).toHaveCSS('background-color', 'rgb(147, 183, 110)');
-    await expect(wheel.locator('[data-wheel-family]')).toHaveText('Red family');
-    await expect(page.getByRole('heading', { name: 'Direct complement' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Split complements' })).toBeVisible();
-    if (testInfo.project.name === 'phone') await complement.tap();
-    else await complement.click();
-    await expect(main).toHaveValue('#B76E79');
-    await expect(page.getByRole('list', { name: 'Selected accents' })).toContainText('Muted Green');
-
-    const box = await wheel.boundingBox();
-    const orangeSector = { position: { x: box.width * 0.85, y: box.height * 0.3 } };
-    if (testInfo.project.name === 'phone') await wheel.tap(orangeSector);
-    else await wheel.click(orangeSector);
-    await expect(main.locator('option:checked')).toHaveText('Orange');
-
-    await main.focus();
-    await main.press('End');
-    await expect(main.locator('option:checked')).toHaveText('Red-violet');
-
-    await picker.fill('#ff0000');
-    await expect(main.locator('option:checked')).toHaveText('Red');
-    await expect(page.getByRole('button', { name: 'Add Green', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Yellow-green', exact: true })).toBeVisible();
-    await expect(page.locator('[data-marker]:not([hidden])')).toHaveCount(4);
-
-    await picker.fill('#0000ff');
-    await expect(main).toHaveValue('#0000FF');
-    await expect(page.getByRole('button', { name: 'Add Orange', exact: true })).toBeVisible();
-
-    await picker.fill('#808080');
-    await expect(page.getByText(/This shade has too little hue to show distinct accents/)).toBeVisible();
-    await expect(page.locator('[data-marker]:not([hidden])')).toHaveCount(0);
-    await main.selectOption('');
-    await expect(page.locator('[data-use-palette]')).not.toHaveAttribute('href');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
-});
-
-test('triadic and tetradic accents appear on the wheel and carry through to the order by name', async ({ page }) => {
-    await page.goto('/color-wheel/');
-    const style = page.getByLabel('Palette suggestions');
-    const picker = page.getByLabel('Pick a custom main color');
-    const rows = page.locator('[data-palette-suggestions] li:not([hidden])');
-    const markers = page.locator('[data-marker]:not([hidden])');
-
-    await style.selectOption('triadic');
-    await picker.fill('#ff0000');
-    await expect(page.getByRole('heading', { name: 'Triadic accents' })).toBeVisible();
-    await expect(rows.locator('[data-suggestion-label]')).toHaveText(['Yellow', 'Blue']);
-    await expect(markers).toHaveCount(3);
-    await page.getByRole('button', { name: 'Add Blue', exact: true }).click();
-
-    await style.selectOption('tetradic');
-    await picker.fill('#ff8000');
-    await expect(page.getByRole('heading', { name: 'Tetradic accents' })).toBeVisible();
-    await expect(rows.locator('[data-suggestion-label]')).toHaveText(['Blue', 'Yellow', 'Violet']);
-    await expect(markers).toHaveCount(4);
-    await expect(page.getByRole('button', { name: 'Blue added' })).toBeDisabled();
-    await page.getByRole('button', { name: 'Add Yellow' }).click();
-    await page.getByRole('button', { name: 'Add Violet' }).click();
-    await page.getByRole('link', { name: 'Use this palette in my order' }).click();
-
-    await expect(page).toHaveURL(/\?color=FF8000&color=0000FF&color=FFFF00&color=9500FF#contact$/);
-    await expect(page.getByRole('combobox', { name: 'Main flower color' }).locator('option:checked')).toHaveText('Orange');
-    await expect(page.getByRole('list', { name: 'Selected accents' }).locator('.palette-swatch-name')).toHaveText(['Blue', 'Yellow', 'Violet']);
-    await expect(page.getByRole('heading', { name: 'Suggested flower accents' })).toBeVisible();
+    await expect(page).toHaveURL('https://packerglenn.github.io/candle-color-mixer/#/color-wheel');
+    await expect(page).toHaveTitle('Wax Color Studio');
 });
 
 test('chosen colors populate the order and survive the existing email request', async ({ page }) => {
@@ -115,19 +44,16 @@ test('chosen colors populate the order and survive the existing email request', 
         await route.fulfill({ json: { success: true }, headers: { 'access-control-allow-origin': '*' } });
     });
 
-    await page.goto('/color-wheel/');
+    await page.goto('/?color=B76E79&color=E9B5BD#contact');
     const main = page.getByRole('combobox', { name: 'Main flower color' });
     const selected = page.getByRole('list', { name: 'Selected accents' });
     await expect(main.locator('option:checked')).toHaveText('Dusty Rose');
-    await page.getByRole('button', { name: 'Add Blush Pink' }).click();
+    await expect(selected).toContainText('Blush Pink');
     await expect(main).toHaveValue('#B76E79');
     await page.getByText('Add a custom accent', { exact: true }).click();
     await page.getByLabel('Pick a custom accent color').fill('#112233');
     await page.getByRole('button', { name: 'Add custom accent' }).click();
     await expect(selected).toHaveText(/Blush Pink.*Deep Blue/);
-    await page.getByRole('link', { name: 'Use this palette in my order' }).click();
-
-    await expect(page).toHaveURL(/\?color=B76E79&color=E9B5BD&color=112233#contact$/);
     await expect(main).toHaveValue('#B76E79');
     await expect(selected).toHaveText(/Blush Pink.*Deep Blue/);
     expect(await page.locator('[data-color-picker]').innerText()).not.toMatch(/#[0-9a-f]{6}\b/i);

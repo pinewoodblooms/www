@@ -7,8 +7,8 @@ A beautiful, handcrafted website for Pinewood Blooms LLC, featuring nature-inspi
 This is a static website built with Bootstrap 5, vanilla JavaScript, and CSV-driven content. It's hosted on GitHub Pages and is fully customizable without requiring any backend infrastructure.
 
 ### Key Features
-- **Pages**: Home, About, Products, Events, Contact, Terms & Conditions, Color Wheel
-- **Color Wheel**: Pick a main color and up to three accents, then bring the palette into a custom order
+- **Pages**: Home, About, Products, Events, Contact, Terms & Conditions
+- **Order colors**: Choose a main flower color and up to three accents in the custom order form
 - **Dynamic Content**: Products, events, and lead times loaded from CSV files
 - **Custom Bouquet Requests**: Contact form with conditional fields for custom orders
 - **Events Management**: Farmers market and craft show schedule
@@ -27,7 +27,7 @@ pinewoodblooms.com/
 ├── events.html             # Events/Schedule page
 ├── contact.html            # Contact form page
 ├── terms.html              # Terms & Conditions
-├── color-wheel/            # Standalone palette picker
+├── color-wheel/            # Redirect to the wheel in Wax Color Studio
 ├── sitemap.xml             # SEO sitemap
 ├── robots.txt              # Search engine crawling rules
 ├── .gitignore              # Git ignore file

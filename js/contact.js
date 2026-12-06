@@ -1,4 +1,4 @@
-import { formatOrderColors, studioLinkFor } from './color-palette.js';
+import { formatOrderColors, studioLinkFor } from './order-colors.js';
 import { mountColorPicker } from './color-picker.js';
 
 document.addEventListener('DOMContentLoaded', async function() {

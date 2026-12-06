@@ -1,6 +1,5 @@
 export const MAX_ACCENTS = 3;
 export const DEFAULT_COLOR = '#B76E79';
-export const STUDIO_URL = 'https://packerglenn.github.io/candle-color-mixer/';
 
 export const FLOWER_COLORS = {
     dustyRose: { name: 'Dusty Rose', hex: DEFAULT_COLOR },
@@ -194,26 +193,4 @@ export function readPalette(values) {
         if (colors.size === 1 + MAX_ACCENTS) break;
     }
     return [...colors];
-}
-
-export function createOrderLink(orderPage, palette) {
-    const url = new URL(orderPage);
-    for (const hex of readPalette(palette)) url.searchParams.append('color', hex.slice(1));
-    url.hash = 'contact';
-    return url;
-}
-
-export function studioLinkFor(hex, studioPage = STUDIO_URL, fragrance) {
-    const studioUrl = new URL(studioPage);
-    const query = new URLSearchParams({ hex: hex.slice(1) });
-    if (fragrance) query.set('fragrance', fragrance);
-    studioUrl.hash = `/batch/new?${query}`;
-    return studioUrl;
-}
-
-export function formatOrderColors(palette, studioPage, fragrance) {
-    return readPalette(palette).map((hex, index) => {
-        const label = index === 0 ? 'Main color' : `Accent ${index}`;
-        return `${label}: ${flowerColorName(hex)} (${hex})\nWax Color Studio: ${studioLinkFor(hex, studioPage, fragrance).href}\n`;
-    }).join('');
 }

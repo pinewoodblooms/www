@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WHEEL_HUES, createOrderLink, flowerColorName, formatOrderColors, getBouquetAccents, getHarmony, normalizeHex, readPalette, wheelHueAt } from '../js/color-palette.js';
+import { WHEEL_HUES, flowerColorName, getBouquetAccents, getHarmony, normalizeHex, readPalette, wheelHueAt } from '../js/color-palette.js';
+import { formatOrderColors } from '../js/order-colors.js';
 
 test('HEX inputs keep the exact RGB channels and reject invalid values', () => {
     assert.equal(normalizeHex('  a42f7d '), '#A42F7D');
@@ -112,9 +113,6 @@ test('bouquet suggestions follow flower combinations for red, yellow, blue and n
 
 test('the customer palette and shop email preserve exact colors and the selected fragrance', () => {
     const palette = ['#B76E79', '#E9B5BD', '#112233'];
-    const link = createOrderLink('https://example.com/project/', palette);
-    assert.equal(link.href, 'https://example.com/project/?color=B76E79&color=E9B5BD&color=112233#contact');
-    assert.deepEqual(readPalette(link.searchParams.getAll('color')), palette);
     assert.equal(formatOrderColors(palette, undefined, 'Beach Sage'), [
         'Main color: Dusty Rose (#B76E79)',
         'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=B76E79&fragrance=Beach+Sage',
