@@ -150,15 +150,16 @@ document.addEventListener('DOMContentLoaded', async function() {
             messageBody += `Quantity Timing Note: ${timingAdjustment.summaryText}\n`;
         }
         const colors = palette.getColors();
-        messageBody += formatOrderColors(colors, studioPage);
-        messageBody += `Fragrance: ${formData.get('fragrance')}\n`;
+        const fragrance = formData.get('fragrance');
+        messageBody += formatOrderColors(colors, studioPage, fragrance);
+        messageBody += `Fragrance: ${fragrance}\n`;
         messageBody += `Pickup/Delivery: ${formData.get('fulfillment')}\n`;
         messageBody += `Preferred Date: ${formatDisplayDate(parseDateValue(formData.get('preferredDate')))}\n\n`;
         messageBody += `Special Notes:\n${formData.get('specialNotes') || 'N/A'}\n`;
 
         const formMessage = document.getElementById('formMessage');
         if (previewStudio) {
-            showOrderPreview(formMessage, messageBody, colors, studioPage);
+            showOrderPreview(formMessage, messageBody, colors, studioPage, fragrance);
             return;
         }
         const accessKey = 'c188c090-7385-41f7-84b5-3fd56025de30';
@@ -206,7 +207,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     submitButton.disabled = false;
 });
 
-function showOrderPreview(container, message, colors, studioPage) {
+function showOrderPreview(container, message, colors, studioPage, fragrance) {
     const heading = document.createElement('p');
     heading.setAttribute('role', 'status');
     heading.textContent = 'Preview only. No order was sent.';
@@ -215,7 +216,7 @@ function showOrderPreview(container, message, colors, studioPage) {
     for (const hex of colors) {
         const item = document.createElement('li');
         const link = document.createElement('a');
-        link.href = studioLinkFor(hex, studioPage).href;
+        link.href = studioLinkFor(hex, studioPage, fragrance).href;
         link.textContent = `Mix ${hex} in Wax Color Studio`;
         link.target = '_blank';
         link.rel = 'noopener';

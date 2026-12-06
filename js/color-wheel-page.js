@@ -7,6 +7,7 @@ const orderLink = document.querySelector('[data-use-palette]');
 mountColorPicker(document.querySelector('[data-color-picker]'), {
     id: 'wheel',
     palette: [DEFAULT_COLOR],
+    styleSelect: document.querySelector('#palette-style'),
     onChange(colors) {
         if (colors.length > 0) {
             orderLink.href = createOrderLink(orderPage, colors).href;

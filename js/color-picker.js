@@ -1,8 +1,24 @@
-import { DEFAULT_COLOR, MAX_ACCENTS, WHEEL_HUES, getHarmony, normalizeHex, readPalette, wheelHueAt } from './color-palette.js';
+import {
+    DEFAULT_COLOR, FLOWER_COLORS, MAX_ACCENTS, WHEEL_HUES, flowerColorName, getBouquetAccents,
+    getHarmony, normalizeHex, readPalette, wheelHueAt,
+} from './color-palette.js';
 
-const CUSTOM_COLOR = '#E6D9C3';
+const CUSTOM_COLOR = FLOWER_COLORS.ivory.hex;
+const FLOWER_PRESETS = Object.values(FLOWER_COLORS);
+const PALETTE_MODES = {
+    bouquet: { heading: 'Suggested flower accents' },
+    artist: { legend: ['Main', 'Complement', 'Split'] },
+    triadic: { heading: 'Triadic accents', legend: ['Main', '', 'Accents'] },
+    tetradic: { heading: 'Tetradic accents', legend: ['First pair', 'Second pair'] },
+};
+const SUGGESTION_ROW = `
+    <li>
+        <span class="palette-chip" aria-hidden="true"></span>
+        <span class="palette-swatch-name" data-suggestion-label></span>
+        <button type="button" class="palette-small-button">Add</button>
+    </li>`;
 
-export function mountColorPicker(container, { id, palette = [], onChange = () => {} }) {
+export function mountColorPicker(container, { id, palette = [], styleSelect, onChange = () => {} }) {
     const [initialMain, ...initialAccents] = readPalette(palette);
     let main;
     let accents = initialAccents;
@@ -20,15 +36,22 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
                 <span class="palette-marker palette-marker-split" data-marker hidden></span>
                 <span class="palette-marker palette-marker-split" data-marker hidden></span>
             </div>
-            <ul class="palette-legend" aria-hidden="true">
-                <li><span></span>Main</li>
-                <li><span></span>Complement</li>
-                <li><span></span>Split</li>
+            <ul class="palette-legend" data-wheel-legend aria-hidden="true" hidden>
+                <li><span></span><span data-legend-label></span></li>
+                <li><span></span><span data-legend-label></span></li>
+                <li><span></span><span data-legend-label></span></li>
             </ul>
-            <div class="palette-hue-control">
-                <label for="${id}-hue">Artist’s wheel presets</label>
-                <select id="${id}-hue" data-wheel-hue>
-                    <option value="">Choose a hue</option>
+        </div>
+        <div class="palette-controls">
+            <label class="palette-label" for="${id}-hue">Main flower color <span class="palette-required" aria-hidden="true">*</span></label>
+            <div class="palette-color-inputs">
+                <input type="color" data-main-color value="${DEFAULT_COLOR}" aria-label="Pick a custom main color">
+                <select id="${id}-hue" data-wheel-hue required aria-describedby="${id}-help">
+                    <option value="">Choose a color</option>
+                    <option data-custom-option hidden disabled></option>
+                    <optgroup label="Flower colors">
+                        ${FLOWER_PRESETS.map(({ hex, name }) => `<option value="${hex}">${name}</option>`).join('')}
+                    </optgroup>
                     ${['Primary', 'Secondary', 'Tertiary'].map(group => `
                         <optgroup label="${group} colors">
                             ${WHEEL_HUES.filter(hue => hue.group === group).map(hue => `
@@ -36,26 +59,17 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
                         </optgroup>`).join('')}
                 </select>
             </div>
-        </div>
-        <div class="palette-controls">
-            <label class="palette-label" for="${id}-hex">Main color <span class="palette-required" aria-hidden="true">*</span></label>
-            <div class="palette-color-inputs">
-                <input type="color" data-main-color value="${DEFAULT_COLOR}" aria-label="Pick a main color">
-                <input type="text" id="${id}-hex" data-main-hex placeholder="${DEFAULT_COLOR}" required
-                    autocomplete="off" spellcheck="false" autocapitalize="characters" aria-describedby="${id}-help">
+            <p class="palette-help" id="${id}-help">Choose a named color, tap the wheel, or use the color picker.</p>
+            <p class="palette-help palette-neutral" data-neutral hidden>This shade has too little hue to show distinct accents. You can add a custom accent below.</p>
+            <div class="palette-suggestions" data-palette-suggestions hidden>
+                <h3></h3>
+                <ul>${SUGGESTION_ROW.repeat(MAX_ACCENTS)}</ul>
             </div>
-            <p class="palette-help" id="${id}-help">Use the picker or enter a six-digit HEX code.</p>
-            <p class="palette-help palette-neutral" data-neutral hidden>This shade has too little hue to show distinct complements. You can add a custom accent below.</p>
-            <div class="palette-suggestions" data-suggestions hidden>
-                ${[['Direct complement', 1], ['Split complements', 2]].map(([heading, count]) => `
-                    <h3>${heading}</h3>
-                    <ul>${`
-                        <li>
-                            <span class="palette-chip" aria-hidden="true"></span>
-                            <div><span data-suggestion-label></span><code></code></div>
-                            <button type="button" class="palette-small-button">Add</button>
-                        </li>`.repeat(count)}
-                    </ul>`).join('')}
+            <div class="palette-suggestions" data-artist-suggestions hidden>
+                <h3>Direct complement</h3>
+                <ul>${SUGGESTION_ROW}</ul>
+                <h3>Split complements</h3>
+                <ul>${SUGGESTION_ROW.repeat(2)}</ul>
             </div>
             <div class="palette-accents">
                 <div class="palette-accents-heading">
@@ -65,11 +79,9 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
                 <ul class="palette-picked" data-picked aria-label="Selected accents" hidden></ul>
                 <details data-custom-accent>
                     <summary>Add a custom accent</summary>
-                    <label class="palette-label" for="${id}-accent">Accent HEX</label>
                     <div class="palette-color-inputs">
                         <input type="color" data-accent-color value="${CUSTOM_COLOR}" aria-label="Pick a custom accent color">
-                        <input type="text" id="${id}-accent" data-accent-hex value="${CUSTOM_COLOR}"
-                            autocomplete="off" spellcheck="false" autocapitalize="characters">
+                        <span class="palette-custom-name" data-accent-name></span>
                         <button type="button" class="palette-small-button" data-add-accent aria-label="Add custom accent">Add</button>
                     </div>
                 </details>
@@ -80,22 +92,28 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
     const find = selector => container.querySelector(selector);
     const wheel = find('[data-wheel]');
     const wheelHue = find('[data-wheel-hue]');
-    const mainHex = find('[data-main-hex]');
+    const customOption = find('[data-custom-option]');
+    const wheelLegend = find('[data-wheel-legend]');
+    const legendLabels = [...wheelLegend.querySelectorAll('[data-legend-label]')];
     const mainColor = find('[data-main-color]');
     const centerSwatch = find('[data-center-swatch]');
     const wheelColor = find('[data-wheel-color]');
     const wheelFamily = find('[data-wheel-family]');
     const markers = [...container.querySelectorAll('[data-marker]')];
     const neutral = find('[data-neutral]');
-    const suggestions = find('[data-suggestions]');
-    const suggestionRows = [...suggestions.querySelectorAll('li')];
+    const paletteSuggestions = find('[data-palette-suggestions]');
+    const paletteHeading = paletteSuggestions.querySelector('h3');
+    const paletteRows = [...paletteSuggestions.querySelectorAll('li')];
+    const artistSuggestions = find('[data-artist-suggestions]');
+    const artistRows = [...artistSuggestions.querySelectorAll('li')];
     const picked = find('[data-picked]');
     const accentCount = find('[data-accent-count]');
     const customAccent = find('[data-custom-accent]');
-    const accentHex = find('[data-accent-hex]');
     const accentColor = find('[data-accent-color]');
+    const accentName = find('[data-accent-name]');
     const status = find('[data-palette-status]');
     const getColors = () => main ? [main, ...accents] : [];
+    const presets = new Set([...FLOWER_PRESETS, ...WHEEL_HUES].map(color => color.hex));
 
     const sectorSize = 360 / WHEEL_HUES.length;
     const stops = WHEEL_HUES.map(({ hex }, index) => `${hex} ${index * sectorSize}deg ${(index + 1) * sectorSize}deg`);
@@ -106,23 +124,24 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
         for (const hex of accents) {
             const item = document.createElement('li');
             const swatch = document.createElement('span');
-            const code = document.createElement('code');
+            const name = document.createElement('span');
             const remove = document.createElement('button');
             swatch.className = 'palette-chip';
             swatch.style.backgroundColor = hex;
             swatch.setAttribute('aria-hidden', 'true');
-            code.textContent = hex;
+            name.className = 'palette-swatch-name';
+            name.textContent = flowerColorName(hex);
             remove.type = 'button';
             remove.textContent = '×';
-            remove.setAttribute('aria-label', `Remove accent ${hex}`);
+            remove.setAttribute('aria-label', `Remove ${name.textContent}`);
             remove.addEventListener('click', () => {
                 const index = accents.indexOf(hex);
                 accents.splice(index, 1);
                 render();
                 (picked.querySelectorAll('button')[Math.min(index, accents.length - 1)] ?? customAccent.querySelector('summary')).focus();
-                status.textContent = `Removed ${hex}.`;
+                status.textContent = `Removed ${name.textContent}.`;
             });
-            item.append(swatch, code, remove);
+            item.append(swatch, name, remove);
             picked.append(item);
         }
         picked.hidden = accents.length === 0;
@@ -130,14 +149,23 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
     }
 
     function render() {
-        const harmony = getHarmony(main);
-        const accentSuggestions = harmony?.suggestions ?? [];
-        const points = [{ angle: harmony?.angle, label: 'Main color', hex: main }, ...accentSuggestions];
+        const mode = styleSelect?.value ?? 'bouquet';
+        const { heading, legend } = PALETTE_MODES[mode];
+        const harmony = getHarmony(main, mode);
+        const hasWheelAccents = mode !== 'bouquet';
+        const options = hasWheelAccents ? harmony?.suggestions ?? [] : getBouquetAccents(main);
+        const points = [{ angle: harmony?.angle, hex: main }, ...(hasWheelAccents ? options : [])];
+        wheel.dataset.harmony = mode;
         centerSwatch.hidden = !main;
         centerSwatch.style.backgroundColor = main ?? '';
-        wheelColor.textContent = main ?? 'Pick a color';
-        wheelFamily.hidden = !harmony?.family;
-        wheelFamily.textContent = harmony?.family ? `${harmony.family} family` : '';
+        wheelColor.textContent = main ? flowerColorName(main) : 'Pick a color';
+        wheelLegend.hidden = !legend || options.length === 0;
+        for (const [index, label] of legendLabels.entries()) {
+            label.textContent = legend?.[index] ?? '';
+            label.parentElement.hidden = !label.textContent;
+        }
+        wheelFamily.hidden = !hasWheelAccents || !harmony?.family;
+        wheelFamily.textContent = wheelFamily.hidden ? '' : `${harmony.family} family`;
         for (const [index, marker] of markers.entries()) {
             const point = points[index];
             marker.hidden = point?.angle == null;
@@ -147,68 +175,78 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
             marker.style.top = `${50 - Math.cos(radians) * 40}%`;
             marker.style.backgroundColor = point.hex;
             marker.dataset.hex = point.hex;
-            marker.title = index === 0 ? `${point.label} ${point.hex}` : `Add ${point.family} ${point.hex} as an accent`;
+            const name = flowerColorName(point.hex);
+            marker.title = index === 0 ? name : `Add ${name} as an accent`;
         }
-        neutral.hidden = !harmony || accentSuggestions.length > 0;
-        suggestions.hidden = accentSuggestions.length === 0;
-        accentSuggestions.forEach(({ label, family, hex }, index) => {
-            const row = suggestionRows[index];
-            const button = row.querySelector('button');
-            const added = accents.includes(hex);
-            row.querySelector('.palette-chip').style.backgroundColor = hex;
-            row.querySelector('[data-suggestion-label]').textContent = family;
-            row.querySelector('code').textContent = hex;
-            button.textContent = added ? 'Added' : 'Add';
-            button.setAttribute('aria-label', added ? `${label}: ${family} ${hex} added` : `Add ${label}: ${family} ${hex}`);
-            button.setAttribute('aria-disabled', String(added || hex === main || accents.length >= MAX_ACCENTS));
-            button.dataset.hex = hex;
-        });
+        neutral.hidden = !hasWheelAccents || !harmony || options.length > 0;
+        paletteSuggestions.hidden = !heading || options.length === 0;
+        paletteHeading.textContent = heading ?? '';
+        artistSuggestions.hidden = Boolean(heading) || options.length === 0;
+        renderSuggestions(heading ? paletteRows : artistRows, options);
         renderAccents();
         onChange(getColors());
     }
 
-    function setMain(value, writeInput = true) {
+    function renderSuggestions(rows, options) {
+        rows.forEach((row, index) => {
+            const swatch = options[index];
+            row.hidden = !swatch;
+            if (!swatch) return;
+            const { hex } = swatch;
+            const name = flowerColorName(hex);
+            const button = row.querySelector('button');
+            const added = accents.includes(hex);
+            row.querySelector('.palette-chip').style.backgroundColor = hex;
+            row.querySelector('[data-suggestion-label]').textContent = name;
+            button.textContent = added ? 'Added' : 'Add';
+            button.setAttribute('aria-label', added ? `${name} added` : `Add ${name}`);
+            button.setAttribute('aria-disabled', String(added || accents.length >= MAX_ACCENTS));
+            button.dataset.hex = hex;
+        });
+    }
+
+    function setMain(value) {
         main = normalizeHex(value);
-        if (writeInput) mainHex.value = main ?? value;
-        mainHex.setCustomValidity(value && !main ? 'Enter a six-digit HEX code such as #B76E79.' : '');
         if (main) mainColor.value = main;
-        wheelHue.value = WHEEL_HUES.some(hue => hue.hex === main) ? main : '';
+        const isCustom = Boolean(main && !presets.has(main));
+        customOption.hidden = !isCustom;
+        customOption.disabled = !isCustom;
+        customOption.value = isCustom ? main : 'custom';
+        customOption.textContent = isCustom ? flowerColorName(main) : '';
+        wheelHue.value = main ?? '';
         status.textContent = '';
         if (main && accents.includes(main)) {
             accents = accents.filter(hex => hex !== main);
-            status.textContent = `${main} is now the main color.`;
+            status.textContent = `${flowerColorName(main)} is now the main color.`;
         }
         render();
     }
 
     function addAccent(value) {
         const hex = normalizeHex(value);
-        if (!hex) {
-            accentHex.setAttribute('aria-invalid', 'true');
-            status.textContent = 'Enter a six-digit accent HEX code.';
-            accentHex.focus();
-        } else if (!main) {
+        if (!hex) return;
+        const name = flowerColorName(hex);
+        if (!main) {
             status.textContent = 'Choose a main color first.';
-            mainHex.focus();
+            wheelHue.focus();
         } else if (hex === main || accents.includes(hex)) {
-            status.textContent = `${hex} is already in your palette.`;
+            status.textContent = `${name} is already in your palette.`;
         } else if (accents.length >= MAX_ACCENTS) {
             status.textContent = 'Remove an accent before adding another.';
         } else {
             accents.push(hex);
             render();
-            status.textContent = `Added ${hex} as accent ${accents.length}.`;
+            status.textContent = `Added ${name} as accent ${accents.length}.`;
         }
     }
 
-    mainHex.addEventListener('input', () => setMain(mainHex.value, false));
-    mainHex.addEventListener('change', () => {
-        if (main !== normalizeHex(mainHex.value)) setMain(mainHex.value);
-        else if (main) mainHex.value = main;
-    });
-    mainColor.addEventListener('input', () => setMain(mainColor.value));
-    mainColor.addEventListener('change', () => setMain(mainColor.value));
-    wheelHue.addEventListener('change', () => { if (wheelHue.value) setMain(wheelHue.value); });
+    const updateAccentName = () => { accentName.textContent = flowerColorName(accentColor.value); };
+    for (const event of ['input', 'change']) {
+        mainColor.addEventListener(event, () => { if (normalizeHex(mainColor.value) !== main) setMain(mainColor.value); });
+        accentColor.addEventListener(event, updateAccentName);
+    }
+    wheelHue.addEventListener('change', () => setMain(wheelHue.value));
+    styleSelect?.addEventListener('change', render);
     wheel.addEventListener('click', event => {
         const marker = event.target.closest('[data-marker]');
         if (marker) {
@@ -222,25 +260,14 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
         if (distance < 0.3 || distance > 0.5) return;
         setMain(wheelHueAt(Math.atan2(x, -y) * 180 / Math.PI).hex);
     });
-    suggestionRows.forEach(row => {
+    for (const row of [...paletteRows, ...artistRows]) {
         const button = row.querySelector('button');
         button.addEventListener('click', () => {
             if (button.getAttribute('aria-disabled') !== 'true') addAccent(button.dataset.hex);
         });
-    });
-    for (const event of ['input', 'change']) {
-        accentColor.addEventListener(event, () => {
-            accentHex.value = accentColor.value.toUpperCase();
-            accentHex.removeAttribute('aria-invalid');
-        });
     }
-    accentHex.addEventListener('input', () => accentHex.removeAttribute('aria-invalid'));
-    accentHex.addEventListener('keydown', event => {
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
-        addAccent(accentHex.value);
-    });
-    find('[data-add-accent]').addEventListener('click', () => addAccent(accentHex.value));
+    find('[data-add-accent]').addEventListener('click', () => addAccent(accentColor.value));
+    updateAccentName();
     setMain(initialMain ?? '');
 
     return {
@@ -248,9 +275,8 @@ export function mountColorPicker(container, { id, palette = [], onChange = () =>
         reset() {
             accents = [];
             customAccent.open = false;
-            accentHex.removeAttribute('aria-invalid');
             accentColor.value = CUSTOM_COLOR;
-            accentHex.value = CUSTOM_COLOR;
+            updateAccentName();
             mainColor.value = DEFAULT_COLOR;
             setMain('');
         },

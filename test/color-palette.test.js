@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WHEEL_HUES, createOrderLink, formatOrderColors, getHarmony, normalizeHex, readPalette, wheelHueAt } from '../js/color-palette.js';
+import { WHEEL_HUES, createOrderLink, flowerColorName, formatOrderColors, getBouquetAccents, getHarmony, normalizeHex, readPalette, wheelHueAt } from '../js/color-palette.js';
 
 test('HEX inputs keep the exact RGB channels and reject invalid values', () => {
     assert.equal(normalizeHex('  a42f7d '), '#A42F7D');
@@ -58,11 +58,32 @@ test('a custom HEX uses its closest family and generates shades of the expected 
     assert.equal(wheelHueAt(420).label, 'Orange');
 });
 
+test('triadic accents form three equally spaced hues and tetradic accents form two opposite pairs', () => {
+    for (const hue of WHEEL_HUES) {
+        const triad = getHarmony(hue.hex, 'triadic');
+        assert.deepEqual(triad.suggestions.map(color => (color.angle - triad.angle + 360) % 360), [120, 240]);
+        assert.equal(new Set([hue.hex, ...triad.suggestions.map(color => color.hex)]).size, 3);
+
+        const tetrad = getHarmony(hue.hex, 'tetradic');
+        const [firstOpposite, secondHue, secondOpposite] = tetrad.suggestions;
+        assert.equal((firstOpposite.angle - tetrad.angle + 360) % 360, 180);
+        assert.equal((secondOpposite.angle - secondHue.angle + 360) % 360, 180);
+        assert.equal(new Set([hue.hex, ...tetrad.suggestions.map(color => color.hex)]).size, 4);
+        for (const accent of [...triad.suggestions, ...tetrad.suggestions]) {
+            assert.equal(getHarmony(accent.hex).family, accent.family);
+        }
+    }
+    assert.deepEqual(getHarmony('#FF0000', 'triadic').suggestions.map(color => color.family), ['Yellow', 'Blue']);
+    assert.deepEqual(getHarmony('#FF8000', 'tetradic').suggestions.map(color => color.family), ['Blue', 'Yellow', 'Violet']);
+});
+
 test('neutral colors and shades whose hex rounding would change the complement families have no suggestions', () => {
     for (const hex of ['#FFFFFF', '#000000', '#808080']) {
         assert.deepEqual(getHarmony(hex), { angle: null, family: null, suggestions: [] });
     }
     assert.deepEqual(getHarmony('#000001').suggestions, []);
+    assert.deepEqual(getHarmony('#808080', 'triadic').suggestions, []);
+    assert.deepEqual(getHarmony('#000001', 'tetradic').suggestions, []);
     assert.equal(getHarmony('#bad'), null);
 });
 
@@ -74,18 +95,33 @@ test('shared palettes keep the main color and cap unique, validated accents at t
     assert.deepEqual(readPalette([]), []);
 });
 
-test('standalone-to-form links and email links preserve exact HEX codes', () => {
-    const palette = ['#B76E79', '#76B76E', '#112233'];
+test('bouquet suggestions follow flower combinations for red, yellow, blue and neutrals', () => {
+    assert.deepEqual(getBouquetAccents('#FF0000').map(color => color.name), ['Blush Pink', 'Burgundy', 'Ivory']);
+    assert.deepEqual(getBouquetAccents('#FFFF00').map(color => color.name), ['Plum', 'Lavender', 'Buttercream']);
+    assert.deepEqual(getBouquetAccents('#0000FF').map(color => color.name), ['Buttercream', 'Bluebell Blue', 'Ivory']);
+    assert.deepEqual(getBouquetAccents('#FFFFFF').map(color => color.name), ['Blush Pink', 'Bluebell Blue', 'Buttercream']);
+    for (const hex of [...WHEEL_HUES.map(hue => hue.hex), '#E9B5BD', '#F5ECDD', '#819ECF']) {
+        const colors = getBouquetAccents(hex).map(color => color.hex);
+        assert.equal(new Set(colors).size, 3);
+        assert.ok(!colors.includes(hex));
+    }
+    assert.deepEqual(getBouquetAccents('not a color'), []);
+    assert.equal(flowerColorName('#B76E79'), 'Dusty Rose');
+    assert.equal(flowerColorName('#112233'), 'Deep Blue');
+});
+
+test('the customer palette and shop email preserve exact colors and the selected fragrance', () => {
+    const palette = ['#B76E79', '#E9B5BD', '#112233'];
     const link = createOrderLink('https://example.com/project/', palette);
-    assert.equal(link.href, 'https://example.com/project/?color=B76E79&color=76B76E&color=112233#contact');
+    assert.equal(link.href, 'https://example.com/project/?color=B76E79&color=E9B5BD&color=112233#contact');
     assert.deepEqual(readPalette(link.searchParams.getAll('color')), palette);
-    assert.equal(formatOrderColors(palette), [
-        'Main color: #B76E79',
-        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=B76E79',
-        'Accent 1: #76B76E',
-        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=76B76E',
-        'Accent 2: #112233',
-        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=112233',
+    assert.equal(formatOrderColors(palette, undefined, 'Beach Sage'), [
+        'Main color: Dusty Rose (#B76E79)',
+        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=B76E79&fragrance=Beach+Sage',
+        'Accent 1: Blush Pink (#E9B5BD)',
+        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=E9B5BD&fragrance=Beach+Sage',
+        'Accent 2: Deep Blue (#112233)',
+        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=112233&fragrance=Beach+Sage',
         '',
     ].join('\n'));
 });
