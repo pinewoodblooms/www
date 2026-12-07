@@ -38,6 +38,7 @@ const FLOWER_NAMES = new Map(Object.values(FLOWER_COLORS).map(({ hex, name }) =>
 const SECTOR_ANGLE = 30;
 const HARMONY_OFFSETS = {
     artist: [6, 5, 7],
+    analogous: [-1, 1],
     triadic: [4, 8],
     // The main hue and its opposite, then a second pair two sectors away.
     tetradic: [6, 2, 8],
@@ -161,9 +162,24 @@ export function getHarmony(value, mode = 'artist') {
     if (!hex) return null;
 
     const { hue, saturation, lightness } = toHsl(hex);
-    if (saturation === 0) return { angle: null, family: null, suggestions: [] };
+    const base = saturation === 0 ? null : closestWheelHue(hue);
+    if (mode === 'monochromatic') {
+        // Keep the hue and saturation and move the lightness toward white or black.
+        const values = [lightness + (1 - lightness) * 0.35, lightness * 0.65];
+        const shades = new Set(values.map(value => fromHsl(hue, saturation, value)));
+        shades.delete(hex);
+        return {
+            angle: base?.angle ?? null,
+            family: base?.label ?? null,
+            suggestions: [...shades].map(shade => ({
+                hex: shade,
+                angle: null,
+                family: base?.label ?? null,
+            })),
+        };
+    }
+    if (!base) return { angle: null, family: null, suggestions: [] };
 
-    const base = closestWheelHue(hue);
     const offsets = Object.hasOwn(HARMONY_OFFSETS, mode) ? HARMONY_OFFSETS[mode] : HARMONY_OFFSETS.artist;
     const suggestions = offsets.map(offset => {
         const sector = wheelHueAt(base.angle + offset * SECTOR_ANGLE);

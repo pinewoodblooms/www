@@ -736,12 +736,6 @@ section[style*="linear-gradient(135deg, #687262"] {
     list-style: none;
 }
 
-@media (min-width: 600px) {
-    .color-order .palette-picker {
-        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    }
-}
-
 @media (max-width: 399px) {
     .color-order {
         padding-inline: 0.7rem;

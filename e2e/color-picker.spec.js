@@ -45,7 +45,7 @@ test('chosen colors populate the order and survive the existing email request', 
     });
 
     await page.goto('/?color=B76E79&color=E9B5BD#contact');
-    const main = page.getByRole('combobox', { name: 'Main flower color' });
+    const main = page.getByRole('combobox', { name: 'Flower color presets' });
     const selected = page.getByRole('list', { name: 'Selected accents' });
     await expect(main.locator('option:checked')).toHaveText('Dusty Rose');
     await expect(selected).toContainText('Blush Pink');
@@ -73,8 +73,8 @@ test('chosen colors populate the order and survive the existing email request', 
 
 test('the order requires an exact main color and enforces the accent limit without replacing choices', async ({ page }) => {
     await page.goto('/?color=BAD#order-colors');
-    const main = page.getByRole('combobox', { name: 'Main flower color' });
-    const picker = page.getByLabel('Pick a custom main color');
+    const main = page.getByRole('combobox', { name: 'Flower color presets' });
+    const picker = page.getByLabel('Choose custom color');
     await expect(page.getByRole('navigation').getByRole('link', { name: 'Color Wheel' })).toHaveCount(0);
     await expect(main).toHaveValue('');
     expect(await main.evaluate(input => input.validity.valueMissing)).toBe(true);
@@ -94,6 +94,39 @@ test('the order requires an exact main color and enforces the accent limit witho
     await picker.fill('#ffff00');
     await expect(page.getByRole('button', { name: 'Add Plum' })).toBeDisabled();
     await expect(page.getByRole('list', { name: 'Selected accents' })).toHaveText(/Blush Pink.*Ivory.*Charcoal/);
+});
+
+test('the order selects a main color before offering bouquet accents', async ({ page }) => {
+    await page.goto('/#order-colors');
+    const colors = page.locator('[data-color-picker]');
+    const presets = page.getByRole('combobox', { name: 'Flower color presets' });
+    await expect(page.getByLabel('Palette style')).toHaveCount(0);
+    await expect(colors.locator('[data-main-name]')).toHaveText('Choose a shade above');
+    await expect(colors.locator('[data-palette-suggestions]')).toBeHidden();
+
+    await presets.selectOption('#F0AC91');
+    await expect(colors.locator('[data-main-name]')).toHaveText('Peach');
+    await expect(colors.locator('[data-preset-chip]')).toHaveCSS('background-color', 'rgb(240, 172, 145)');
+    await expect(colors.getByRole('heading', { name: 'Suggested bouquet accents' })).toBeVisible();
+    await expect(colors.getByRole('button', { name: 'Add Burgundy' })).toBeVisible();
+
+    const wheel = colors.locator('[data-wheel]');
+    const size = await wheel.boundingBox();
+    // At the bottom of the 12-hue ring, green is the main hue.
+    await wheel.click({ position: { x: size.width / 2, y: size.height * 0.9 } });
+    await expect(colors.locator('[data-main-name]')).toHaveText('Green');
+    await expect(colors.getByRole('button', { name: 'Add Ivory' })).toBeVisible();
+
+    const layout = await colors.evaluate(picker => {
+        const bounds = selector => picker.querySelector(selector).getBoundingClientRect();
+        const main = bounds('.palette-main-preview');
+        const custom = bounds('.palette-custom-button');
+        const accents = bounds('[data-palette-suggestions]');
+        return custom.height >= 44 && custom.bottom < main.top && main.bottom < accents.top;
+    });
+    expect(layout).toBe(true);
+    expect(await colors.innerText()).not.toMatch(/#[0-9a-f]{6}\b/i);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
 test('private preview displays the exact email and opens the local mixer without posting an order', async ({ page }) => {
