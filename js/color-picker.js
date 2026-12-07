@@ -1,5 +1,5 @@
 import {
-    DEFAULT_COLOR, FLOWER_COLORS, MAX_ACCENTS, WHEEL_HUES, flowerColorName, getBouquetAccents,
+    DEFAULT_COLOR, FLOWER_COLORS, MAX_ACCENTS, WHEEL_HUES, flowerColorName, getBouquetPalettes,
     getHarmony, normalizeHex, readPalette, wheelHueAt,
 } from './color-palette.js';
 
@@ -8,7 +8,7 @@ const FLOWER_PRESETS = Object.values(FLOWER_COLORS);
 export const PALETTE_MODES = {
     bouquet: {
         name: 'Bouquet accents',
-        description: 'Pairs your main color with flower shades from the Pinewood Blooms collection.',
+        description: 'Explore three bouquet themes for your main color, then add the accents you like.',
     },
     artist: {
         name: 'Artist’s wheel',
@@ -44,7 +44,9 @@ function presetOption(hex, label) {
     return `<option value="${hex}" style="--palette-option-color: ${hex}">${label}</option>`;
 }
 
-export function mountColorPicker(container, { id, palette = [], styleSelect, showHex = false, onChange = () => {} }) {
+export function mountColorPicker(container, {
+    id, palette = [], bouquetThemeId = '', styleSelect, showHex = false, onChange = () => {},
+}) {
     const [initialMain, ...initialAccents] = readPalette(palette);
     let main;
     let accents = initialAccents;
@@ -57,6 +59,17 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
             </span>
             <button type="button" class="palette-small-button">+ Add</button>
         </li>`;
+    const themeCard = index => `
+        <button class="palette-theme" type="button" data-bouquet-theme
+            aria-labelledby="${id}-theme-${index}" aria-describedby="${id}-theme-help-${index}" aria-pressed="false">
+            <span class="palette-theme-text">
+                <strong id="${id}-theme-${index}" data-theme-name></strong>
+                <span id="${id}-theme-help-${index}" data-theme-description></span>
+            </span>
+            <span class="palette-theme-swatches" aria-hidden="true">
+                ${'<span></span>'.repeat(MAX_ACCENTS)}
+            </span>
+        </button>`;
 
     container.innerHTML = `
         <section aria-labelledby="${id}-choose">
@@ -138,6 +151,9 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
             </header>
             <p class="palette-help palette-neutral" data-neutral hidden>This shade has too little hue to show distinct accents. You can add a custom accent below.</p>
             <div class="palette-suggestions" data-palette-suggestions hidden>
+                <div class="palette-theme-choices" role="group" aria-label="Bouquet themes" data-bouquet-themes hidden>
+                    ${[0, 1, 2].map(themeCard).join('')}
+                </div>
                 <ul>${suggestionRow.repeat(MAX_ACCENTS)}</ul>
             </div>
             <div class="palette-suggestions" data-artist-suggestions hidden>
@@ -184,6 +200,8 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
     const styleDescription = find('[data-style-description]');
     const paletteSuggestions = find('[data-palette-suggestions]');
     const paletteRows = [...paletteSuggestions.querySelectorAll('li')];
+    const bouquetThemes = find('[data-bouquet-themes]');
+    const themeButtons = [...bouquetThemes.querySelectorAll('button')];
     const artistSuggestions = find('[data-artist-suggestions]');
     const artistRows = [...artistSuggestions.querySelectorAll('li')];
     const picked = find('[data-picked]');
@@ -246,7 +264,10 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
         const { description, heading = 'Suggested accents', legend } = PALETTE_MODES[mode];
         const harmony = getHarmony(main, mode);
         const hasHarmony = mode !== 'bouquet';
-        const options = hasHarmony ? harmony?.suggestions ?? [] : getBouquetAccents(main);
+        const choices = hasHarmony ? [] : getBouquetPalettes(main);
+        const selectedTheme = choices.find(theme => theme.themeId === bouquetThemeId) ?? choices[0];
+        if (selectedTheme) bouquetThemeId = selectedTheme.themeId;
+        const options = hasHarmony ? harmony?.suggestions ?? [] : selectedTheme?.accents ?? [];
         const points = [{ angle: harmony?.angle, hex: main }, ...(hasHarmony ? options : [])];
         wheel.dataset.harmony = mode;
         wheelLegend.hidden = !legend || options.length === 0;
@@ -267,14 +288,34 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
             marker.title = index === 0 ? name : `Add ${name} as an accent`;
         }
         if (styleDescription && styleDescription.textContent !== description) styleDescription.textContent = description;
-        accentHeading.textContent = styleSelect ? heading : 'Suggested bouquet accents';
+        accentHeading.textContent = hasHarmony ? heading : 'Suggested bouquet accents';
         neutral.hidden = !hasHarmony || !harmony || options.length > 0;
         const isArtist = mode === 'artist';
         paletteSuggestions.hidden = isArtist || options.length === 0;
+        paletteSuggestions.toggleAttribute('data-bouquet', Boolean(selectedTheme));
         artistSuggestions.hidden = !isArtist || options.length === 0;
+        bouquetThemes.hidden = !selectedTheme;
+        if (selectedTheme) renderThemes(choices);
         renderSuggestions(isArtist ? artistRows : paletteRows, options);
         renderAccents();
-        onChange(getColors());
+        onChange(getColors(), { bouquetThemeId });
+    }
+
+    function renderThemes(choices) {
+        themeButtons.forEach((button, index) => {
+            const theme = choices[index];
+            button.hidden = !theme;
+            if (!theme) return;
+            button.dataset.bouquetTheme = theme.themeId;
+            button.setAttribute('aria-pressed', String(theme.themeId === bouquetThemeId));
+            button.querySelector('[data-theme-name]').textContent = theme.label;
+            button.querySelector('[data-theme-description]').textContent = theme.description;
+            button.querySelectorAll('.palette-theme-swatches > span').forEach((chip, accentIndex) => {
+                const accent = theme.accents[accentIndex];
+                chip.hidden = !accent;
+                if (accent) chip.style.backgroundColor = accent.hex;
+            });
+        });
     }
 
     function renderSuggestions(rows, options) {
@@ -375,6 +416,13 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
             if (button.getAttribute('aria-disabled') !== 'true') addAccent(button.dataset.hex);
         });
     }
+    for (const button of themeButtons) {
+        button.addEventListener('click', () => {
+            bouquetThemeId = button.dataset.bouquetTheme;
+            status.textContent = '';
+            render();
+        });
+    }
     find('[data-add-accent]').addEventListener('click', () => addAccent(accentColor.value));
     updateAccentName();
     setMain(initialMain ?? '');
@@ -383,6 +431,7 @@ export function mountColorPicker(container, { id, palette = [], styleSelect, sho
         getColors,
         reset() {
             accents = [];
+            bouquetThemeId = '';
             customAccent.open = false;
             accentColor.value = CUSTOM_COLOR;
             updateAccentName();

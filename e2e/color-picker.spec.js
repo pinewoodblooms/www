@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const ORDER_API = 'https://api.web3forms.com/submit';
+const STUDIO_URL = 'https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/';
 
 test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
@@ -50,21 +51,29 @@ test('chosen colors populate the order and survive the existing email request', 
     await expect(main.locator('option:checked')).toHaveText('Dusty Rose');
     await expect(selected).toContainText('Blush Pink');
     await expect(main).toHaveValue('#B76E79');
+    const themes = page.getByRole('group', { name: 'Bouquet themes' });
+    await expect(themes.getByRole('button', { name: 'Soft & tonal', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Add Mauve', exact: true }).click();
+    const richTheme = themes.getByRole('button', { name: 'Rich & moody', exact: true });
+    await richTheme.click();
+    await expect(richTheme).toHaveAttribute('aria-pressed', 'true');
+    await expect(richTheme).toHaveAccessibleDescription('Deeper accents bring out the main color.');
+    await expect(page.getByRole('button', { name: 'Add Plum', exact: true })).toBeVisible();
+    await expect(selected).toHaveText(/Blush Pink.*Mauve/);
     await page.getByText('Add a custom accent', { exact: true }).click();
     await page.getByLabel('Pick a custom accent color').fill('#112233');
     await page.getByRole('button', { name: 'Add custom accent' }).click();
-    await expect(selected).toHaveText(/Blush Pink.*Deep Blue/);
     await expect(main).toHaveValue('#B76E79');
-    await expect(selected).toHaveText(/Blush Pink.*Deep Blue/);
+    await expect(selected).toHaveText(/Blush Pink.*Mauve.*Deep Blue/);
     expect(await page.locator('[data-color-picker]').innerText()).not.toMatch(/#[0-9a-f]{6}\b/i);
     await fillOrder(page);
     await page.getByRole('button', { name: 'Submit Custom Order Request' }).click();
     await expect(page.getByText(/Your custom order request has been sent/)).toBeVisible();
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain('Main color: Dusty Rose (#B76E79)\nWax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=B76E79&fragrance=Lavender');
-    expect(messages[0]).toContain('Accent 1: Blush Pink (#E9B5BD)\nWax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=E9B5BD&fragrance=Lavender');
-    expect(messages[0]).toContain('Accent 2: Deep Blue (#112233)\nWax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=112233&fragrance=Lavender');
-    expect(messages[0]).not.toContain('Accent 3:');
+    expect(messages[0]).toContain(`Main color: Dusty Rose (#B76E79)\nWax Color Studio: ${STUDIO_URL}#/batch/new?hex=B76E79&fragrance=Lavender`);
+    expect(messages[0]).toContain(`Accent 1: Blush Pink (#E9B5BD)\nWax Color Studio: ${STUDIO_URL}#/batch/new?hex=E9B5BD&fragrance=Lavender`);
+    expect(messages[0]).toContain(`Accent 2: Mauve (#AC819B)\nWax Color Studio: ${STUDIO_URL}#/batch/new?hex=AC819B&fragrance=Lavender`);
+    expect(messages[0]).toContain(`Accent 3: Deep Blue (#112233)\nWax Color Studio: ${STUDIO_URL}#/batch/new?hex=112233&fragrance=Lavender`);
     expect(messages[0]).toContain('Fragrance: Lavender');
     expect(messages[0]).toContain('Estimated Pre-Tax Total: $70');
     await expect(main).toHaveValue('');
@@ -80,7 +89,9 @@ test('the order requires an exact main color and enforces the accent limit witho
     expect(await main.evaluate(input => input.validity.valueMissing)).toBe(true);
     await picker.fill('#ff0000');
     await expect(page.getByRole('button', { name: /Add .*green/i })).toHaveCount(0);
-    for (const label of ['Add Blush Pink', 'Add Burgundy', 'Add Ivory']) {
+    await page.getByRole('button', { name: 'Add Blush Pink' }).click();
+    await page.getByRole('button', { name: 'Rich & moody', exact: true }).click();
+    for (const label of ['Add Burgundy', 'Add Ivory']) {
         await page.getByRole('button', { name: label }).click();
     }
     await page.getByText('Add a custom accent', { exact: true }).click();
@@ -92,6 +103,7 @@ test('the order requires an exact main color and enforces the accent limit witho
     await page.getByRole('button', { name: 'Remove Burgundy' }).click();
     await page.getByRole('button', { name: 'Add custom accent' }).click();
     await picker.fill('#ffff00');
+    await page.getByRole('button', { name: 'Fresh contrast', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Add Plum' })).toBeDisabled();
     await expect(page.getByRole('list', { name: 'Selected accents' })).toHaveText(/Blush Pink.*Ivory.*Charcoal/);
 });
@@ -108,7 +120,8 @@ test('the order selects a main color before offering bouquet accents', async ({ 
     await expect(colors.locator('[data-main-name]')).toHaveText('Peach');
     await expect(colors.locator('[data-preset-chip]')).toHaveCSS('background-color', 'rgb(240, 172, 145)');
     await expect(colors.getByRole('heading', { name: 'Suggested bouquet accents' })).toBeVisible();
-    await expect(colors.getByRole('button', { name: 'Add Burgundy' })).toBeVisible();
+    await expect(colors.getByRole('button', { name: 'Add Shell Pink' })).toBeVisible();
+    await expect(colors.getByRole('group', { name: 'Bouquet themes' }).getByRole('button')).toHaveCount(3);
 
     const wheel = colors.locator('[data-wheel]');
     const size = await wheel.boundingBox();

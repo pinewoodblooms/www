@@ -1,39 +1,15 @@
+import { BOUQUET_CATALOG } from './bouquet-catalog.js';
+
 export const MAX_ACCENTS = 3;
-export const DEFAULT_COLOR = '#B76E79';
+export const DEFAULT_COLOR = BOUQUET_CATALOG.swatches['dusty-rose'].hex;
 
-export const FLOWER_COLORS = {
-    dustyRose: { name: 'Dusty Rose', hex: DEFAULT_COLOR },
-    blush: { name: 'Blush Pink', hex: '#E9B5BD' },
-    burgundy: { name: 'Burgundy', hex: '#792B46' },
-    ivory: { name: 'Ivory', hex: '#F5ECDD' },
-    peach: { name: 'Peach', hex: '#F0AC91' },
-    buttercream: { name: 'Buttercream', hex: '#F5DF9D' },
-    plum: { name: 'Plum', hex: '#70476E' },
-    lavender: { name: 'Lavender', hex: '#B0A0CE' },
-    lilac: { name: 'Lilac', hex: '#CCAFE0' },
-    bluebell: { name: 'Bluebell Blue', hex: '#819ECF' },
-    white: { name: 'White', hex: '#FFFFFF' },
-};
-
-// Bouquet accents use combinations from the collection, including Woodland Rose,
-// Golden Rose, Meadow Daisy, and Bluebell Cream. The fourth choice covers repeats.
-const BOUQUET_ACCENTS = {
-    Red: ['blush', 'burgundy', 'ivory', 'peach'],
-    'Red-orange': ['peach', 'ivory', 'burgundy', 'blush'],
-    Orange: ['peach', 'buttercream', 'burgundy', 'ivory'],
-    'Yellow-orange': ['buttercream', 'peach', 'ivory', 'plum'],
-    Yellow: ['plum', 'lavender', 'buttercream', 'ivory'],
-    'Yellow-green': ['ivory', 'buttercream', 'peach', 'blush'],
-    Green: ['ivory', 'blush', 'lavender', 'peach'],
-    'Blue-green': ['ivory', 'blush', 'bluebell', 'buttercream'],
-    Blue: ['buttercream', 'bluebell', 'ivory', 'lavender'],
-    'Blue-violet': ['lavender', 'bluebell', 'buttercream', 'ivory'],
-    Violet: ['lilac', 'plum', 'ivory', 'lavender'],
-    'Red-violet': ['blush', 'burgundy', 'ivory', 'plum'],
-    neutral: ['blush', 'bluebell', 'buttercream', 'ivory'],
-};
-
-const FLOWER_NAMES = new Map(Object.values(FLOWER_COLORS).map(({ hex, name }) => [hex, name]));
+const SWATCHES = Object.fromEntries(Object.entries(BOUQUET_CATALOG.swatches)
+    .map(([id, swatch]) => [id, { id, ...swatch }]));
+const SWATCHES_BY_HEX = new Map(Object.values(SWATCHES).map(swatch => [swatch.hex, swatch]));
+const PRESET_KEYS = { 'dusty-rose': 'dustyRose', 'blush-pink': 'blush', 'bluebell-blue': 'bluebell' };
+export const FLOWER_COLORS = Object.fromEntries([...SWATCHES_BY_HEX.values()]
+    .filter(swatch => swatch.source === 'site-preset')
+    .map(({ id, name, hex }) => [PRESET_KEYS[id] ?? id, { name, hex }]));
 
 const SECTOR_ANGLE = 30;
 const HARMONY_OFFSETS = {
@@ -78,6 +54,12 @@ function toHsl(hex) {
         chroma,
     };
 }
+
+const { palettesByMain, themes, neutralAnchors } = BOUQUET_CATALOG;
+const neutralIds = new Set(Object.values(neutralAnchors));
+const chromaticAnchors = Object.keys(palettesByMain)
+    .filter(id => !neutralIds.has(id))
+    .map(id => ({ id, ...toHsl(BOUQUET_CATALOG.swatches[id].hex) }));
 
 function fromHsl(hue, saturation, lightness) {
     const chroma = saturation * (1 - Math.abs(2 * lightness - 1));
@@ -125,7 +107,7 @@ export function wheelHueAt(angle) {
 export function flowerColorName(value) {
     const hex = normalizeHex(value);
     if (!hex) return '';
-    const knownName = FLOWER_NAMES.get(hex) ?? WHEEL_HUES.find(sector => sector.hex === hex)?.label;
+    const knownName = SWATCHES_BY_HEX.get(hex)?.name ?? WHEEL_HUES.find(sector => sector.hex === hex)?.label;
     if (knownName) return knownName;
 
     const { hue, saturation, lightness, chroma } = toHsl(hex);
@@ -146,15 +128,50 @@ export function flowerColorName(value) {
     return saturation < 0.42 ? `Muted ${family}` : family;
 }
 
-export function getBouquetAccents(value) {
+export function getBouquetSwatch(value) {
+    return SWATCHES_BY_HEX.get(normalizeHex(value)) ?? null;
+}
+
+function bouquetAnchor(hex) {
+    const exact = SWATCHES_BY_HEX.get(hex)?.id;
+    if (exact && Object.hasOwn(palettesByMain, exact)) return exact;
+
+    const { hue, lightness, chroma, saturation } = toHsl(hex);
+    if (chroma < 0.08) {
+        if (lightness < 0.46) return neutralAnchors.dark;
+        const warm = chroma >= 0.02 && hue >= 15 && hue <= 75;
+        return warm ? neutralAnchors.warmLight : neutralAnchors.light;
+    }
+
+    // Favor hue, while allowing lighter pinks and deeper reds to use different palettes.
+    let best;
+    let bestDistance = Infinity;
+    for (const anchor of chromaticAnchors) {
+        const hueGap = Math.abs(hue - anchor.hue);
+        const distance = (Math.min(hueGap, 360 - hueGap) / 45) ** 2
+            + ((lightness - anchor.lightness) * 2.5) ** 2
+            + ((saturation - anchor.saturation) * 0.65) ** 2;
+        if (distance < bestDistance) {
+            best = anchor.id;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
+export function getBouquetPalettes(value) {
     const hex = normalizeHex(value);
     if (!hex) return [];
-    const { hue, chroma } = toHsl(hex);
-    const family = chroma < 0.08 ? 'neutral' : closestWheelHue(hue).label;
-    return BOUQUET_ACCENTS[family]
-        .map(key => FLOWER_COLORS[key])
-        .filter(swatch => swatch.hex !== hex)
-        .slice(0, MAX_ACCENTS);
+    const anchor = bouquetAnchor(hex);
+    return Object.entries(palettesByMain[anchor]).map(([themeId, palette]) => ({
+        id: `${anchor}:${themeId}`,
+        themeId,
+        ...themes[themeId],
+        status: palette.status ?? BOUQUET_CATALOG.status,
+        accents: palette.accentSwatchIds
+            .map(id => SWATCHES[id])
+            .filter(swatch => swatch.hex !== hex),
+    }));
 }
 
 export function getHarmony(value, mode = 'artist') {

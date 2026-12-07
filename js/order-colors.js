@@ -1,6 +1,6 @@
 import { flowerColorName, readPalette } from './color-palette.js';
 
-const STUDIO_URL = 'https://packerglenn.github.io/candle-color-mixer/';
+const STUDIO_URL = 'https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/';
 
 export function studioLinkFor(hex, studioPage = STUDIO_URL, fragrance) {
     const studioUrl = new URL(studioPage);

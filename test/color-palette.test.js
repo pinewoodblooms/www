@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WHEEL_HUES, flowerColorName, getBouquetAccents, getHarmony, normalizeHex, readPalette, wheelHueAt } from '../js/color-palette.js';
+import { BOUQUET_CATALOG } from '../js/bouquet-catalog.js';
+import {
+    FLOWER_COLORS, WHEEL_HUES, flowerColorName, getBouquetPalettes, getBouquetSwatch, getHarmony,
+    normalizeHex, readPalette, wheelHueAt,
+} from '../js/color-palette.js';
 import { formatOrderColors } from '../js/order-colors.js';
 
 test('HEX inputs keep the exact RGB channels and reject invalid values', () => {
@@ -96,17 +100,41 @@ test('shared palettes keep the main color and cap unique, validated accents at t
     assert.deepEqual(readPalette([]), []);
 });
 
-test('bouquet suggestions follow flower combinations for red, yellow, blue and neutrals', () => {
-    assert.deepEqual(getBouquetAccents('#FF0000').map(color => color.name), ['Blush Pink', 'Burgundy', 'Ivory']);
-    assert.deepEqual(getBouquetAccents('#FFFF00').map(color => color.name), ['Plum', 'Lavender', 'Buttercream']);
-    assert.deepEqual(getBouquetAccents('#0000FF').map(color => color.name), ['Buttercream', 'Bluebell Blue', 'Ivory']);
-    assert.deepEqual(getBouquetAccents('#FFFFFF').map(color => color.name), ['Blush Pink', 'Bluebell Blue', 'Buttercream']);
-    for (const hex of [...WHEEL_HUES.map(hue => hue.hex), '#E9B5BD', '#F5ECDD', '#819ECF']) {
-        const colors = getBouquetAccents(hex).map(color => color.hex);
-        assert.equal(new Set(colors).size, 3);
-        assert.ok(!colors.includes(hex));
+test('each preset, wheel sector and accent reused as a main gets three valid bouquet choices', () => {
+    const swatches = Object.values(BOUQUET_CATALOG.swatches);
+    assert.equal(Object.keys(FLOWER_COLORS).length, 11);
+    assert.equal(new Set(swatches.map(color => color.hex)).size, swatches.length);
+    for (const { hex } of [...swatches, ...WHEEL_HUES]) {
+        const choices = getBouquetPalettes(hex);
+        assert.equal(choices.length, 3, hex);
+        assert.equal(new Set(choices.map(choice => choice.themeId)).size, 3, hex);
+        assert.equal(new Set(choices.map(choice => choice.accents.map(color => color.id).sort().join(','))).size, 3, hex);
+        for (const { accents } of choices) {
+            assert.ok(accents.length === 2 || accents.length === 3, hex);
+            assert.equal(new Set(accents.map(color => color.hex)).size, accents.length, hex);
+            assert.ok(accents.every(color => normalizeHex(color.hex) === color.hex && color.hex !== hex), hex);
+        }
     }
-    assert.deepEqual(getBouquetAccents('not a color'), []);
+    assert.deepEqual(getBouquetPalettes('not a color'), []);
+});
+
+test('bouquet matching considers tone, gives neutrals separate anchors and keeps green intentional', () => {
+    const anchor = hex => getBouquetPalettes(hex)[0].id.split(':')[0];
+    assert.equal(anchor('#FF0000'), 'bright-red');
+    assert.equal(anchor('#F8C3CA'), 'blush-pink');
+    assert.equal(anchor('#4A151C'), 'burgundy');
+    assert.equal(anchor('#FFFFFF'), 'white');
+    assert.equal(anchor('#F8F4ED'), 'ivory');
+    assert.equal(anchor('#2A2A2A'), 'charcoal');
+    assert.equal(anchor('#4ACFB9'), 'teal');
+    assert.equal(anchor('#CF6B4A'), 'coral');
+    assert.ok(getBouquetPalettes('#FF0000').flatMap(theme => theme.accents)
+        .every(color => !color.id.endsWith('-green')));
+    assert.ok(getBouquetPalettes('#00FF00')[0].accents.some(color => color.id === 'olive-green'));
+    assert.deepEqual(getBouquetPalettes('#FFFF00').find(theme => theme.themeId === 'fresh-contrast').accents
+        .map(color => color.name), ['Plum', 'Lavender', 'Ivory']);
+    assert.equal(getBouquetSwatch('ac819b').id, 'mauve');
+    assert.equal(flowerColorName('#AC819B'), 'Mauve');
     assert.equal(flowerColorName('#B76E79'), 'Dusty Rose');
     assert.equal(flowerColorName('#112233'), 'Deep Blue');
 });
@@ -115,11 +143,11 @@ test('the customer palette and shop email preserve exact colors and the selected
     const palette = ['#B76E79', '#E9B5BD', '#112233'];
     assert.equal(formatOrderColors(palette, undefined, 'Beach Sage'), [
         'Main color: Dusty Rose (#B76E79)',
-        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=B76E79&fragrance=Beach+Sage',
+        'Wax Color Studio: https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/#/batch/new?hex=B76E79&fragrance=Beach+Sage',
         'Accent 1: Blush Pink (#E9B5BD)',
-        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=E9B5BD&fragrance=Beach+Sage',
+        'Wax Color Studio: https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/#/batch/new?hex=E9B5BD&fragrance=Beach+Sage',
         'Accent 2: Deep Blue (#112233)',
-        'Wax Color Studio: https://packerglenn.github.io/candle-color-mixer/#/batch/new?hex=112233&fragrance=Beach+Sage',
+        'Wax Color Studio: https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/#/batch/new?hex=112233&fragrance=Beach+Sage',
         '',
     ].join('\n'));
 });
