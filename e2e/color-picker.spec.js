@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const ORDER_API = 'https://api.web3forms.com/submit';
-const STUDIO_URL = 'https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/';
+const STUDIO_URL = 'https://color-mixer.pinewoodblooms.com/';
 
 test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));

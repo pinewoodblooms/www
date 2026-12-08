@@ -143,11 +143,11 @@ test('the customer palette and shop email preserve exact colors and the selected
     const palette = ['#B76E79', '#E9B5BD', '#112233'];
     assert.equal(formatOrderColors(palette, undefined, 'Beach Sage'), [
         'Main color: Dusty Rose (#B76E79)',
-        'Wax Color Studio: https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/#/batch/new?hex=B76E79&fragrance=Beach+Sage',
+        'Wax Color Studio: https://color-mixer.pinewoodblooms.com/#/batch/new?hex=B76E79&fragrance=Beach+Sage',
         'Accent 1: Blush Pink (#E9B5BD)',
-        'Wax Color Studio: https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/#/batch/new?hex=E9B5BD&fragrance=Beach+Sage',
+        'Wax Color Studio: https://color-mixer.pinewoodblooms.com/#/batch/new?hex=E9B5BD&fragrance=Beach+Sage',
         'Accent 2: Deep Blue (#112233)',
-        'Wax Color Studio: https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/#/batch/new?hex=112233&fragrance=Beach+Sage',
+        'Wax Color Studio: https://color-mixer.pinewoodblooms.com/#/batch/new?hex=112233&fragrance=Beach+Sage',
         '',
     ].join('\n'));
 });

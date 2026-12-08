@@ -1,6 +1,6 @@
 import { flowerColorName, readPalette } from './color-palette.js';
 
-const STUDIO_URL = 'https://victorious-cliff-01ec5cd0f.8.azurestaticapps.net/';
+const STUDIO_URL = 'https://color-mixer.pinewoodblooms.com/';
 
 export function studioLinkFor(hex, studioPage = STUDIO_URL, fragrance) {
     const studioUrl = new URL(studioPage);
